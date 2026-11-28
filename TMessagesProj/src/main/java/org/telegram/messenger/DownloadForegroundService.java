@@ -40,8 +40,14 @@ public class DownloadForegroundService extends Service implements NotificationCe
         for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
             if (UserConfig.getInstance(a).isClientActivated()) {
                 DownloadController controller = DownloadController.getInstance(a);
+                FileLoader fileLoader = FileLoader.getInstance(a);
                 if (controller != null && controller.downloadingFiles != null && !controller.downloadingFiles.isEmpty()) {
-                    return true;
+                    for (int i = 0; i < controller.downloadingFiles.size(); i++) {
+                        MessageObject msg = controller.downloadingFiles.get(i);
+                        if (msg != null && fileLoader.isLoadingFile(msg.getFileName())) {
+                            return true;
+                        }
+                    }
                 }
             }
         }
@@ -221,10 +227,16 @@ public class DownloadForegroundService extends Service implements NotificationCe
         for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
             if (UserConfig.getInstance(a).isClientActivated()) {
                 DownloadController controller = DownloadController.getInstance(a);
+                FileLoader fileLoader = FileLoader.getInstance(a);
                 if (controller != null && controller.downloadingFiles != null) {
-                    totalDownloadingCount += controller.downloadingFiles.size();
-                    if (primaryMessage == null && !controller.downloadingFiles.isEmpty()) {
-                        primaryMessage = controller.downloadingFiles.get(0);
+                    for (int i = 0; i < controller.downloadingFiles.size(); i++) {
+                        MessageObject msg = controller.downloadingFiles.get(i);
+                        if (msg != null && fileLoader.isLoadingFile(msg.getFileName())) {
+                            totalDownloadingCount++;
+                            if (primaryMessage == null) {
+                                primaryMessage = msg;
+                            }
+                        }
                     }
                 }
             }

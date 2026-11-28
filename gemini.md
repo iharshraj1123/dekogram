@@ -145,6 +145,17 @@ Dekogram is a private, clean fork of the official Telegram Android client (`DrKL
 * **`LocaleController.java`**: Intercepted cloud translation lookup in `getStringV2()` for `AppName`, `AppNameBeta`, `Page1Title`, and `NotificationHidden*` to prevent Telegram's cloud string synchronization from overriding Dekogram branding with "Telegram".
 * **`strings.xml`**: Updated `Page1Title`, `NotificationHiddenName`, and `NotificationHiddenChatName` to `Dekogram`.
 
+### 26. Fix Post-Download Re-Downloads & Duplicate Gallery Exports
+* **`DekogramMedia.java`**:
+  * Added `shouldTrackDownload()` to ignore video preloads (`cacheType == 10`), streaming playback without `putInDownloadsStore`, HLS/DASH manifests, and already-downloaded local files.
+  * Added `shouldRemoveFromDownloadsOnFail()` so cancelled non-store downloads cleanly leave `DownloadController.downloadingFiles`.
+  * Updated `handleDownloadCompleted()` to skip preloads (`isPreloadVideoOperation()`), skip manifest documents, deduplicate in-flight exports (`inFlightExports`), skip files already inside public Dekogram storage or already indexed in `FilePathDatabase`, resolve `MediaStore` display names when `_data` is unavailable, verify `savedFile.canRead()` and exact byte length before deleting internal cache, and skip cache deletion while an active `FileStreamLoadOperation` is open (`cleanupInternalCacheIfExported()` cleans up on stream close).
+* **`FileLoader.java`**: Delegated download tracking, completion preload check, and cancel cleanup to `DekogramMedia` via 1-line hooks.
+* **`FilePathDatabase.java`**: Updated in-memory `cache` synchronously inside `putPath()` before async SQLite write to eliminate the race where deleted internal cache caused `mediaExists` to become `false` and trigger a re-download.
+* **`FileStreamLoadOperation.java`**: Added exported-file fallback before re-downloading when `currentFile` was moved after completion, and deferred cache cleanup to `close()`.
+* **`DownloadForegroundService.java`**: Filtered `hasActiveDownloads()` and notification count to files actively loading in `FileLoader`.
+* **`MediaController.java`**: Prevented `saveFile()` and `MediaLoader` from duplicating files already present in public Dekogram storage.
+
 ---
 
 ## Build Error Prevention & Maintenance Standards

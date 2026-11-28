@@ -204,12 +204,24 @@ public class FileStreamLoadOperation implements DataSource, FileLoadOperationStr
                                 }
                             } catch (Throwable e) {
                                 if (loadOperation.isFinished() && !currentFile.exists()) {
-                                    FileLoader.getInstance(currentAccount).cancelLoadFile(loadOperation.getFileName());
-                                    FileLoadOperation newLoadOperation = FileLoader.getInstance(currentAccount).loadStreamFile(this, document, null, parentObject, currentOffset, false, getCurrentPriority());
-                                    if (this.loadOperation != newLoadOperation) {
+                                    File exportedFile = FileLoader.getInstance(currentAccount).getPathToAttach(document, false);
+                                    if (exportedFile != null && exportedFile.exists() && exportedFile.length() > 0 && !exportedFile.equals(currentFile)) {
+                                        currentFile = exportedFile;
+                                        file = new RandomAccessFile(currentFile, "r");
+                                        file.seek(currentOffset);
+                                        isNetwork = false;
+                                        bytesRemaining = currentFile.length() - currentOffset;
+                                        if (requestedLength != C.LENGTH_UNSET) {
+                                            bytesRemaining = Math.min(bytesRemaining, requestedLength - bytesTransferred);
+                                        }
+                                    } else {
+                                        FileLoader.getInstance(currentAccount).cancelLoadFile(loadOperation.getFileName());
+                                        FileLoadOperation newLoadOperation = FileLoader.getInstance(currentAccount).loadStreamFile(this, document, null, parentObject, currentOffset, false, getCurrentPriority());
+                                        if (this.loadOperation != newLoadOperation) {
 //                            FileLog.e("FileStreamLoadOperation " + document.id + " read: changed operation!");
-                                        this.loadOperation.removeStreamListener(this);
-                                        this.loadOperation = newLoadOperation;
+                                            this.loadOperation.removeStreamListener(this);
+                                            this.loadOperation = newLoadOperation;
+                                        }
                                     }
                                 }
                             }
@@ -260,6 +272,9 @@ public class FileStreamLoadOperation implements DataSource, FileLoadOperationStr
         }
         uri = null;
         allStreams.remove(document.id);
+        if (loadOperation != null && loadOperation.isFinished() && !loadOperation.isPreloadVideoOperation()) {
+            org.telegram.messenger.dekogram.DekogramMedia.cleanupInternalCacheIfExported(currentAccount, document, currentFile);
+        }
         if (opened) {
             opened = false;
             transferEnded();

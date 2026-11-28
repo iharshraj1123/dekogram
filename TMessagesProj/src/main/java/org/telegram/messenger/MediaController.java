@@ -5092,13 +5092,23 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                             if (cancelled) {
                                 break;
                             }
+                            if (!sourceFile.exists() && document != null) {
+                                File resolvedDocFile = FileLoader.getInstance(currentAccount.getCurrentAccount()).getPathToAttach(document, false);
+                                if (resolvedDocFile != null && resolvedDocFile.exists()) {
+                                    sourceFile = resolvedDocFile;
+                                }
+                            }
                             if (!sourceFile.exists()) {
                                 sourceFile = FileLoader.getInstance(currentAccount.getCurrentAccount()).getPathToAttach(message.messageOwner, true);
                                 FileLog.d("saving file: correcting path from " + path + " to " + (sourceFile == null ? null : sourceFile.getAbsolutePath()));
                             }
                             if (sourceFile != null && sourceFile.exists()) {
-                                saveFileInternal(isMusic ? 3 : 2, sourceFile, name);
-                                copiedFiles++;
+                                if (org.telegram.messenger.dekogram.DekogramMedia.isInPublicDekogramStorage(sourceFile)) {
+                                    copiedFiles++;
+                                } else {
+                                    saveFileInternal(isMusic ? 3 : 2, sourceFile, name);
+                                    copiedFiles++;
+                                }
                             }
                         }
                     } else {
@@ -5475,6 +5485,15 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
         final File sourceFile = file;
         final boolean[] cancelled = new boolean[]{false};
         if (sourceFile.exists()) {
+            if (org.telegram.messenger.dekogram.DekogramMedia.isAlreadyInPublicStorage(sourceFile, type)) {
+                if (type == 0 || type == 1) {
+                    AndroidUtilities.addMediaToGallery(sourceFile);
+                }
+                if (onSaved != null) {
+                    AndroidUtilities.runOnUIThread(() -> onSaved.run(Uri.fromFile(sourceFile)));
+                }
+                return;
+            }
 
             AlertDialog progressDialog = null;
             final boolean[] finished = new boolean[1];

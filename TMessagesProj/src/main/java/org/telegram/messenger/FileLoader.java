@@ -844,11 +844,8 @@ public class FileLoader extends BaseController {
             loadOperationPathsUI.put(fileName, new LoadOperationUIObject());
         }
 
-        if (document != null && parentObject instanceof MessageObject && !((MessageObject) parentObject).isAnyKindOfSticker()) {
-            MessageObject msgObj = (MessageObject) parentObject;
-            if (msgObj.putInDownloadsStore || msgObj.isVideo() || msgObj.isDocument()) {
-                getDownloadController().startDownloadFile(document, msgObj);
-            }
+        if (org.telegram.messenger.dekogram.DekogramMedia.shouldTrackDownload(document, parentObject, cacheType, stream, this)) {
+            getDownloadController().startDownloadFile(document, (MessageObject) parentObject);
         }
 
         final String finalFileName = fileName;
@@ -1014,7 +1011,7 @@ public class FileLoader extends BaseController {
                 if (fileMeta != null) {
                     getFileLoader().getFileDatabase().saveFileDialogId(finalFile, fileMeta);
                 }
-                org.telegram.messenger.dekogram.DekogramMedia.handleDownloadCompleted(parentObject, document, finalFile, getFileLoader(), getDownloadController());
+                org.telegram.messenger.dekogram.DekogramMedia.handleDownloadCompleted(parentObject, document, finalFile, operation.isPreloadVideoOperation(), getFileLoader(), getDownloadController());
 
                 if (!operation.isPreloadVideoOperation()) {
                     loadOperationPathsUI.remove(fileName);
@@ -1034,7 +1031,7 @@ public class FileLoader extends BaseController {
                     delegate.fileDidFailedLoad(fileName, reason);
                 }
 
-                if (document != null && parentObject instanceof MessageObject && reason == 0) {
+                if (document != null && parentObject instanceof MessageObject && org.telegram.messenger.dekogram.DekogramMedia.shouldRemoveFromDownloadsOnFail(parentObject, reason)) {
                     getDownloadController().onDownloadFail((MessageObject) parentObject, reason);
                 } else if (reason == -1) {
                     LaunchActivity.checkFreeDiscSpaceStatic(2);
